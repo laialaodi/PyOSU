@@ -1,9 +1,9 @@
 import pygame
 
-
+'''音符'''
 class Note:
     def __init__(self, channel: int, y: int) -> None:
-        # status: 状态 0存货 1趋势
+        # status: 状态 0存活 1趋势
         self.status = 0
         self.channel = channel
         if channel == 0 or channel == 3:

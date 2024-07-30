@@ -1,10 +1,29 @@
 import pygame
 from note import Note
 
+import os
+
 
 class Game:
     def __init__(self) -> None:
-        self.speed = 18  # 铺面流速
+        # pygame初始化
+        pygame.mixer.init()
+        pygame.init()
+        self.screen_img = pygame.display.set_mode((1280, 760))
+        self.screen_rect = self.screen_img.get_rect()
+
+        # 窗口标题
+        pygame.display.set_caption("PyOSU | Easy OSU!mania by laialaodi")
+        # 状态 0=主页 1=打歌 2=结算 3=退出
+        self.status = "home"
+        self.introduced = False
+
+        self.hello_surf = pygame.Surface((0, 0))
+
+        self.scores = []
+        self.score_choice = 0
+
+        self.speed = 0  # 铺面流速
         self.offset = 0  # 铺面偏移
         self.perfect_count = 0
         self.early_count = 0
@@ -14,20 +33,6 @@ class Game:
         self.combo = 0
         self.currentJudgement = None
 
-        self.main_dir = input("输入score.osu所在目录：")
-        self.score_dir = f"{self.main_dir}/score.osu"
-        self.music_dir = f"{self.main_dir}/audio.mp3"
-        self.bg_dir = f"{self.main_dir}/bg.png"
-
-        # pygame初始化
-        pygame.mixer.init()
-        pygame.init()
-        self.screen_img = pygame.display.set_mode((1280, 760))
-        self.screen_rect = self.screen_img.get_rect()
-
-        # 窗口标题
-        pygame.display.set_caption("PyOSU | Easy OSU!mania by laialaodi")
-
         # 判定线
         self.stage_img = pygame.image.load("./image/mania-stage-hint@2x.png")
         self.stage_rect = self.stage_img.get_rect()
@@ -35,9 +40,8 @@ class Game:
         self.stage_rect.y = 500
 
         # 背景
-        self.bg_img = pygame.image.load(self.bg_dir)
-        self.bg_rect = self.bg_img.get_rect()
-        self.bg_rect.center = self.screen_rect.center
+        self.bg_img = pygame.Surface((0, 0))
+        self.bg_rect = pygame.Rect(0, 0, 0, 0)
 
         # 判定图像
         self.perfect_img = pygame.image.load("./image/mania-hit300.png")
@@ -50,18 +54,40 @@ class Game:
             self.judgement_rect[i].center = self.screen_rect.center
             self.judgement_rect[i].y -= 100
 
-        self.font_obj = pygame.font.Font("./font/Torus-SemiBold.otf", 50)
+        self.hello_font_obj = pygame.font.Font("./font/Torus-SemiBold.otf", 200)
+        self.click_to_start_font_obj = pygame.font.Font("./font/Torus-Regular.otf", 50)
+        self.introduction_font_obj = pygame.font.Font(
+            "./font/AlibabaPuHuiTi-3-55-regular.ttf", 50
+        )
+        self.combo_font_obj = pygame.font.Font("./font/Torus-SemiBold.otf", 50)
         self.notes = []
 
-    def read_score(self):
-        with open(self.score_dir, "r", encoding="utf-8") as f:
+        self.introduction_alpha = 0
+
+    def read_scores_list(self):
+        scores = os.listdir("./score/")
+        for score in scores:
+            self.scores.append(
+                {
+                    "osu": f"score/{score}/score.osu",
+                    "audio": f"score/{score}/audio.mp3",
+                    "bg": f"score/{score}/bg.png",
+                }
+            )
+
+    def read_score(self, index: int):
+        with open(self.scores[index]["osu"], "r", encoding="utf-8") as f:
             for line in f.readlines():
                 line = line.strip().split()
-                if line[0] == "o":
+                if line[0] == "offset":
                     self.offset = float(line[1])
+                    print(self.offset)
                 else:
                     self.notes.append(
-                        Note(int(line[0]), float(line[1]) * self.speed * 60 * -1)
+                        Note(
+                            int(line[0]),
+                            int((float(line[1]) + self.offset) * self.speed * 60 * -1),
+                        )
                     )
 
     def change_bg_brightness(self):
@@ -80,6 +106,7 @@ class Game:
         for note in self.notes:
             if note.channel == channel and note.status == 0:
                 return note
+        return Note(-1, -1)
 
     def judge(self, note: Note):
         timing = (note.note_rect.y - 500) / self.speed / 60
@@ -111,26 +138,108 @@ class Game:
             self.miss_count += 1
             self.currentJudgement = 3
 
-    def handle_message(self) -> bool:
+    def handle_message(self):
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                return False
-            if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_d:
-                    self.judge(self.find_in_channel(0))
-                elif event.key == pygame.K_f:
-                    self.judge(self.find_in_channel(1))
-                elif event.key == pygame.K_j:
-                    self.judge(self.find_in_channel(2))
-                elif event.key == pygame.K_k:
-                    self.judge(self.find_in_channel(3))
-        return True
+                self.status = "quit"
+            if self.status == "home":  # 主页
+                if event.type == pygame.MOUSEBUTTONDOWN:
+                    self.status = "introduction1"
+                    self.introduction_alpha = 0
+            elif self.status == "introduction1":
+                if event.type == pygame.MOUSEBUTTONDOWN:
+                    self.status = "introduction2"
+                    self.introduction_alpha = 0
+            elif self.status == "select":
+                if event.type == pygame.MOUSEBUTTONDOWN:
+                    self.status = "playing"
+
+                    self.speed = 18  # 铺面流速
+                    self.offset = 0  # 铺面偏移
+                    self.perfect_count = 0
+                    self.early_count = 0
+                    self.late_count = 0
+                    self.bad_count = 0
+                    self.miss_count = 0
+                    self.combo = 0
+                    self.currentJudgement = None
+
+                    # 背景
+                    self.bg_img = pygame.image.load(
+                        self.scores[self.score_choice]["bg"]
+                    )
+                    self.bg_rect = self.bg_img.get_rect()
+                    self.bg_rect.center = self.screen_rect.center
+                    self.read_score(self.score_choice)
+                    pygame.mixer.music.load(self.scores[self.score_choice]["audio"])
+                    pygame.mixer.music.play()
+            elif self.status == "playing":  # 打歌
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_d:
+                        self.judge(self.find_in_channel(0))
+                    elif event.key == pygame.K_f:
+                        self.judge(self.find_in_channel(1))
+                    elif event.key == pygame.K_j:
+                        self.judge(self.find_in_channel(2))
+                    elif event.key == pygame.K_k:
+                        self.judge(self.find_in_channel(3))
+            elif self.status == "result":  # 结算
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_ESCAPE:
+                        self.status = "select"
 
     def cls(self):
         self.screen_img.fill("black")
 
+    def introduction(self, message: str, color: str = "cyan", bg_color: str = 'white'):
+        self.introduction_alpha += 1
+        self.introduction_alpha = min(255, self.introduction_alpha)
+        self.screen_img.fill(bg_color)
+        introduction_surf = self.introduction_font_obj.render(message, True, color)
+        introduction_surf.set_alpha(self.introduction_alpha)
+        introduction_rect = introduction_surf.get_rect()
+        introduction_rect.center = self.screen_rect.center
+        self.screen_img.blit(introduction_surf, introduction_rect)
+
     def render(self):
-        if pygame.mixer.music.get_busy():
+        if self.status == "home":
+            self.screen_img.fill("white")
+            self.hello_surf = self.hello_font_obj.render("PyOSU", True, "cyan")
+            self.hello_rect = self.hello_surf.get_rect()
+            self.hello_rect.center = self.screen_rect.center
+            self.hello_rect.bottom -= 100
+            self.screen_img.blit(self.hello_surf, self.hello_rect)
+
+            self.click_to_start_surf = self.click_to_start_font_obj.render(
+                "Click to Play", True, "green"
+            )
+            self.click_to_start_rect = self.click_to_start_surf.get_rect()
+            self.click_to_start_rect.center = self.screen_rect.center
+            self.click_to_start_rect.bottom += 100
+            self.screen_img.blit(self.click_to_start_surf, self.click_to_start_rect)
+        elif self.status == "introduction1":
+            self.introduction_alpha += 1
+            self.introduction_alpha = min(255, self.introduction_alpha)
+            self.screen_img.fill("white")
+            introduction1_surf = self.introduction_font_obj.render(
+                "Welcome to PyOSU!", True, "cyan"
+            )
+            introduction1_surf.set_alpha(self.introduction_alpha)
+            introduction1_rect = introduction1_surf.get_rect()
+            introduction1_rect.center = self.screen_rect.center
+            self.screen_img.blit(introduction1_surf, introduction1_rect)
+        elif self.status == "introduction2":
+            self.introduction_alpha += 1
+            self.introduction_alpha = min(255, self.introduction_alpha)
+            self.screen_img.fill("white")
+            introduction2_surf = self.introduction_font_obj.render(
+                "Welcome to 114514!", True, "cyan"
+            )
+            introduction2_surf.set_alpha(self.introduction_alpha)
+            introduction2_rect = introduction2_surf.get_rect()
+            introduction2_rect.center = self.screen_rect.center
+            self.screen_img.blit(introduction2_surf, introduction2_rect)
+        elif self.status == "playing":
             self.screen_img.blit(self.bg_img, self.bg_rect)
             pygame.draw.rect(self.screen_img, (0, 0, 0), (430, 0, 420, 114514))
             self.screen_img.blit(self.stage_img, self.stage_rect)
@@ -151,9 +260,9 @@ class Game:
                     self.judgement[self.currentJudgement],
                     self.judgement_rect[self.currentJudgement],
                 )
-            combo_surf = self.font_obj.render(str(self.combo), True, "white")
+            combo_surf = self.combo_font_obj.render(str(self.combo), True, "white")
             combo_rect = combo_surf.get_rect()
             combo_rect.center = self.screen_rect.center
             self.screen_img.blit(combo_surf, combo_rect)
-        else:
+        elif self.status == "select":
             pass
