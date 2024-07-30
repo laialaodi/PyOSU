@@ -84,7 +84,6 @@ def find_in_channel(channel: int) -> Note:
 font_obj = pygame.font.Font("./font/Torus-SemiBold.otf", 50)
 
 
-# return 0=perfect 1=early 2=late 3=bad 4=miss
 def judge(note: Note):
     global combo, perfect_count, early_count, late_count, bad_count, miss_count, currentJudgement
     timing = (note.note_rect.y - 500) / speed / 60
