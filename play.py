@@ -139,6 +139,7 @@ while running:
     # 渲染
     if pygame.mixer.music.get_busy():
         screen_img.blit(bg_img, bg_rect)
+        pygame.draw.rect(screen_img, (0, 0, 0), (430, 0, 420, 114514))
         screen_img.blit(stage_img, stage_rect)
         for i in range(len(notes)):
             if notes[i].note_rect.y > 600 and notes[i].status == 0:
