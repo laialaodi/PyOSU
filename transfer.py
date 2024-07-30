@@ -1,6 +1,6 @@
-#转谱：osu -> PyOsu
-file_in = input('In:')
-file_out = input('Out:')
+# 转谱：osu -> PyOsu
+file_in = input("In:")
+file_out = input("Out:")
 
 with open(file_in, "r") as f:
     lines = f.readlines()

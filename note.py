@@ -2,7 +2,7 @@ import pygame
 
 
 class Note:
-    def __init__(self, channel: int = None, y: int = None) -> None:
+    def __init__(self, channel: int, y: int) -> None:
         # status: 状态 0存货 1趋势
         self.status = 0
         self.channel = channel
