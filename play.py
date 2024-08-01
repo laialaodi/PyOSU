@@ -15,7 +15,7 @@ class Note:
             self.note_img = pygame.image.load("./image/mania-note2.compressed.png")
         self.note_rect = self.note_img.get_rect()
         self.note_rect.x = channel * 105 + 430
-        self.note_rect.y = y + 500
+        self.note_rect.y = y + 600
 
 
 class Button:
@@ -72,13 +72,22 @@ class Game:
 
         self.hello_surf = pygame.Surface((0, 0))
 
+        self.loading = False
+
+        self.loading_msg_img = pygame.font.Font("./font/Torus-Bold.otf", 100).render(
+            "Loading...", True, "white"
+        )
+        self.loading_msg_rect = self.loading_msg_img.get_rect()
+        self.loading_msg_rect.bottomright = self.screen_rect.bottomright
+
         self.scores = []
         self.score_choice = 0
 
-        self.speed = 0  # 铺面流速
-        self.offset = 0  # 铺面偏移
+        self.speed = 0  # 谱面流速
+        self.offset = 0  # 谱面偏移
         self.name = ""
         self.difficulty = 0
+        self.note_count = 0  # 谱面物量
         self.perfect_count = 0
         self.early_count = 0
         self.late_count = 0
@@ -92,7 +101,7 @@ class Game:
         self.stage_img = pygame.image.load("./image/mania-stage-hint@2x.png")
         self.stage_rect = self.stage_img.get_rect()
         self.stage_rect.center = self.screen_rect.center
-        self.stage_rect.y = 500
+        self.stage_rect.y = 600
 
         # 背景
         self.bg_img = pygame.Surface((0, 0))
@@ -124,6 +133,11 @@ class Game:
         self.select_title_rect.top = self.screen_rect.top
 
         self.result_font_obj = pygame.font.Font("./font/Torus-SemiBold.otf", 50)
+
+        self.playing_score_font_obj = pygame.font.Font("./font/Torus-Bold.otf", 90)
+        self.playing_accuracy_font_obj = pygame.font.Font(
+            "./font/Torus-SemiBold.otf", 50
+        )
         self.notes = []
 
         self.buttons = []
@@ -153,10 +167,13 @@ class Game:
                 elif line[0] == "difficulty":
                     self.difficulty = line[1]
                 else:
+                    self.note_count += 1
                     self.notes.append(
                         Note(
                             int(line[0]),
-                            int((float(line[1]) + self.offset) * self.speed * 60 * -1),
+                            round(
+                                (float(line[1]) + self.offset) * self.speed * 60 * -1, 2
+                            ),
                         )
                     )
 
@@ -177,7 +194,7 @@ class Game:
                                 pygame.image.load(score["bg"]),
                                 name,
                                 (i % 2) * 500 + 150,
-                                (i // 2) * 400 + 140,
+                                (i // 2) * 250 + 140,
                                 400,
                                 200,
                             )
@@ -203,8 +220,9 @@ class Game:
                 return note
         return Note(-1, -1)
 
+    # perfect: ±40ms good: ±40~75ms
     def judge(self, note: Note):
-        timing = (note.note_rect.y - 500) / self.speed / 60
+        timing = (note.note_rect.y - self.stage_rect.y) / self.speed / 60
         if note.channel == -1:
             return
         if abs(timing) >= 0.2:
@@ -214,15 +232,15 @@ class Game:
             note.status = 1
         except AttributeError:
             return
-        if abs(timing) <= 0.06:
+        if abs(timing) <= 0.04:
             self.combo += 1
             self.perfect_count += 1
             self.currentJudgement = 0
-        elif timing >= -0.1 and timing < 0:
+        elif timing >= -0.075 and timing < 0:
             self.combo += 1
             self.early_count += 1
             self.currentJudgement = 1
-        elif timing <= 0.1 and timing > 0:
+        elif timing <= 0.075 and timing > 0:
             self.combo += 1
             self.late_count += 1
             self.currentJudgement = 1
@@ -230,10 +248,6 @@ class Game:
             self.combo = 0
             self.bad_count += 1
             self.currentJudgement = 2
-        else:
-            self.combo = 0
-            self.miss_count += 1
-            self.currentJudgement = 3
 
     def search_button(self, name: str):
         for i in range(len(self.buttons)):
@@ -267,19 +281,21 @@ class Game:
                 if event.type == pygame.MOUSEBUTTONDOWN:
                     for button in self.buttons:
                         if button.check():
+                            self.loading = True
                             self.status = "playing"
                             self.score_choice = self.search_button(button.text)
                             if self.score_choice == None:
                                 raise FileNotFoundError()
 
-                            self.speed = 18  # 铺面流速
-                            self.offset = 0  # 铺面偏移
+                            self.speed = 18  # 谱面流速
+                            self.offset = 0  # 谱面偏移
                             self.perfect_count = 0
                             self.early_count = 0
                             self.late_count = 0
                             self.bad_count = 0
                             self.miss_count = 0
                             self.combo = 0
+                            self.max_combo = 0
                             self.currentJudgement = None
                             self.track_alpha = 255
 
@@ -289,11 +305,13 @@ class Game:
                             )
                             self.bg_rect = self.bg_img.get_rect()
                             self.bg_rect.center = self.screen_rect.center
+                            self.change_bg_brightness()
                             self.read_score(self.score_choice)
                             pygame.mixer.music.load(
                                 self.scores[self.score_choice]["audio"]
                             )
                             pygame.mixer.music.play()
+                            self.loading = False
             elif self.status == "playing":  # 打歌
                 if event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_ESCAPE:
@@ -369,12 +387,14 @@ class Game:
             self.screen_img.blit(self.select_title_img, self.select_title_rect)
             for button in self.buttons:
                 button.draw(self.screen_img)
+            if self.loading:
+                self.screen_img.blit(self.loading_msg_img, self.loading_msg_rect)
         elif self.status == "playing":
             self.screen_img.blit(self.bg_img, self.bg_rect)
             pygame.draw.rect(self.screen_img, (0, 0, 0), (430, 0, 420, 1145))  # 轨道
             self.screen_img.blit(self.stage_img, self.stage_rect)
             for i in range(len(self.notes)):
-                if self.notes[i].note_rect.y > 600 and self.notes[i].status == 0:
+                if self.notes[i].note_rect.y > 700 and self.notes[i].status == 0:
                     self.notes[i].note_rect.x = 2000
                     self.notes[i].status = 1
                     self.combo = 0
@@ -394,7 +414,48 @@ class Game:
             combo_rect = combo_surf.get_rect()
             combo_rect.center = self.screen_rect.center
             self.screen_img.blit(combo_surf, combo_rect)
-            if not pygame.mixer.music.get_busy():
+
+            if (
+                self.perfect_count
+                + self.early_count
+                + self.late_count
+                + self.bad_count
+                + self.miss_count
+                == 0
+            ):
+                current_accuracy = "100.00%"
+                score = "0000000"
+            else:
+                current_accuracy = f"{round((self.perfect_count + 0.65 * (self.early_count + self.late_count)) / (self.perfect_count + self.early_count + self.late_count + self.bad_count + self.miss_count) * 100, 2)}%"
+                score = str(
+                    round(
+                        (
+                            (
+                                self.perfect_count
+                                + 0.65 * (self.early_count + self.late_count)
+                            )
+                            / self.note_count
+                            * 900000
+                            + self.max_combo / self.note_count * 100000
+                        )
+                    )
+                )
+            score = "0" * (7 - len(score)) + score
+            playing_score_img = self.playing_score_font_obj.render(score, True, "white")
+            playing_score_rect = playing_score_img.get_rect()
+            playing_accuracy_img = self.playing_accuracy_font_obj.render(
+                current_accuracy,
+                True,
+                "white",
+            )
+            playing_accuracy_rect = playing_accuracy_img.get_rect()
+            playing_score_rect.topright = self.screen_rect.topright
+            playing_accuracy_rect.topright = self.screen_rect.topright
+            playing_accuracy_rect.y += 100
+            self.screen_img.blit(playing_score_img, playing_score_rect)
+            self.screen_img.blit(playing_accuracy_img, playing_accuracy_rect)
+
+            if not pygame.mixer.music.get_busy():  # TODO
                 self.track_alpha -= 4
                 self.track_alpha = max(0, self.track_alpha)
             if self.track_alpha <= 0:
@@ -438,20 +499,11 @@ class Game:
                 str(
                     round(
                         (
-                            300 * self.perfect_count
-                            + 200 * (self.early_count + self.late_count)
-                            + 50 * self.bad_count
+                            self.perfect_count
+                            + 0.65 * (self.early_count + self.late_count)
                         )
-                        / (
-                            300
-                            * (
-                                self.perfect_count
-                                + self.early_count
-                                + self.late_count
-                                + self.bad_count
-                                + self.miss_count
-                            )
-                        ),
+                        / self.note_count
+                        * 100,
                         2,
                     )
                 )
@@ -459,12 +511,29 @@ class Game:
                 True,
                 "white",
             )
+            score = str(
+                round(
+                    (
+                        (
+                            self.perfect_count
+                            + 0.65 * (self.early_count + self.late_count)
+                        )
+                        / self.note_count
+                        * 900000
+                        + self.max_combo / self.note_count * 100000
+                    )
+                )
+            )
+            score = "0" * (7 - len(score)) + score
+            score_img = self.playing_score_font_obj.render(score, True, "white")
+
             perfect_num_rect = perfect_num_img.get_rect()
             good_num_rect = good_num_img.get_rect()
             bad_num_rect = bad_num_img.get_rect()
             miss_num_rect = miss_num_img.get_rect()
             max_combo_rect = max_combo_img.get_rect()
             accuracy_rect = accuracy_img.get_rect()
+            score_rect = score_img.get_rect()
 
             perfect_num_rect.center = perfect_rect.center
             good_num_rect.center = good_rect.center
@@ -479,6 +548,10 @@ class Game:
             max_combo_rect.center = (100, 450)
             accuracy_rect.center = (400, 450)
 
+            score_rect.topleft = self.screen_rect.topleft
+            score_rect.y -= 20
+            score_rect.x += 120
+
             self.screen_img.blit(perfect_img, perfect_rect)
             self.screen_img.blit(good_img, good_rect)
             self.screen_img.blit(bad_img, bad_rect)
@@ -489,6 +562,7 @@ class Game:
             self.screen_img.blit(miss_num_img, miss_num_rect)
             self.screen_img.blit(max_combo_img, max_combo_rect)
             self.screen_img.blit(accuracy_img, accuracy_rect)
+            self.screen_img.blit(score_img, score_rect)
 
 
 if __name__ == "__main__":
@@ -499,7 +573,6 @@ if __name__ == "__main__":
     game.read_scores_list()
     game.read_buttons()
 
-    # game.change_bg_brightness()
     while game.status != "quit":
         game.handle_message()
 
