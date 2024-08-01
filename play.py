@@ -133,6 +133,7 @@ class Game:
         self.select_title_rect.top = self.screen_rect.top
 
         self.result_font_obj = pygame.font.Font("./font/Torus-SemiBold.otf", 50)
+        self.rank_font_obj = pygame.font.Font("./font/Torus-Heavy.otf", 400)
 
         self.playing_score_font_obj = pygame.font.Font("./font/Torus-Bold.otf", 90)
         self.playing_accuracy_font_obj = pygame.font.Font(
@@ -526,6 +527,22 @@ class Game:
             )
             score = "0" * (7 - len(score)) + score
             score_img = self.playing_score_font_obj.render(score, True, "white")
+            rank = ""
+            if score > "0950000":
+                rank = "φ"
+            elif score > "0950000":
+                rank = "V"
+            elif score > "0920000":
+                rank = "S"
+            elif score > "0880000":
+                rank = "A"
+            elif score > "0800000":
+                rank = "B"
+            else:
+                rank = "F"
+            rank_img = self.rank_font_obj.render(
+                rank, True, "white" if rank != "φ" else "gold"
+            )
 
             perfect_num_rect = perfect_num_img.get_rect()
             good_num_rect = good_num_img.get_rect()
@@ -534,6 +551,7 @@ class Game:
             max_combo_rect = max_combo_img.get_rect()
             accuracy_rect = accuracy_img.get_rect()
             score_rect = score_img.get_rect()
+            rank_rect = rank_img.get_rect()
 
             perfect_num_rect.center = perfect_rect.center
             good_num_rect.center = good_rect.center
@@ -551,6 +569,10 @@ class Game:
             score_rect.topleft = self.screen_rect.topleft
             score_rect.y -= 20
             score_rect.x += 120
+            
+            rank_rect.center = self.screen_rect.center
+            rank_rect.right = self.screen_rect.right
+            rank_rect.x -= 50
 
             self.screen_img.blit(perfect_img, perfect_rect)
             self.screen_img.blit(good_img, good_rect)
@@ -563,6 +585,7 @@ class Game:
             self.screen_img.blit(max_combo_img, max_combo_rect)
             self.screen_img.blit(accuracy_img, accuracy_rect)
             self.screen_img.blit(score_img, score_rect)
+            self.screen_img.blit(rank_img, rank_rect)
 
 
 if __name__ == "__main__":
