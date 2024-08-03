@@ -133,7 +133,7 @@ class Game:
         self.select_title_rect.top = self.screen_rect.top
 
         self.result_font_obj = pygame.font.Font("./font/Torus-SemiBold.otf", 50)
-        self.rank_font_obj = pygame.font.Font("./font/Torus-Heavy.otf", 400)
+        self.rank_font_obj = pygame.font.Font("./font/Torus-Heavy.otf", 600)
 
         self.playing_score_font_obj = pygame.font.Font("./font/Torus-Bold.otf", 90)
         self.playing_accuracy_font_obj = pygame.font.Font(
